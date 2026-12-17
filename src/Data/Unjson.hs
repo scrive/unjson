@@ -198,13 +198,13 @@ import qualified Data.HashMap.Strict as HashMap
 -- those containers: 'Int' and 'Text.Text'. See 'Path'.
 data PathElem = PathElemKey Text.Text
               | PathElemIndex Int
-  deriving (Typeable, Eq, Ord, Show)
+  deriving (Eq, Ord, Show)
 
 -- | 'Path's are rendered in a nice way. For example: @key.key2[34]@
 -- indexes into \"key\", then into \"key2\" then into index 34 of an
 -- array.
 newtype Path = Path [PathElem]
-  deriving (Eq, Ord, Typeable, SG.Semigroup, Monoid)
+  deriving (Eq, Ord, SG.Semigroup, Monoid)
 
 instance Show Path where
   show (Path p) = Text.unpack (showPath True p)
@@ -217,7 +217,7 @@ showPath _ (PathElemIndex key : rest) = "[" <> Text.pack (show key) <> "]" <> sh
 
 -- | A value at a specific position in JSON object.
 data Anchored a = Anchored Path a
-  deriving (Typeable, Functor, Eq, Ord)
+  deriving (Functor, Eq, Ord)
 
 instance (Show a) => Show (Anchored a) where
   show (Anchored (Path path) value) = Text.unpack (showPath True path) ++ ": " ++ show value
@@ -570,7 +570,7 @@ data ArrayMode
   -- single element array. On output output single element if array
   -- has one element.
   | ArrayModeParseAndOutputSingle
-  deriving (Eq, Ord, Show, Typeable)
+  deriving (Eq, Ord, Show)
 
 -- | 'PrimaryKeyExtraction' is needed to keep 'Ord pk' constraint
 -- attached. Elements of array may be matched based on a primary
@@ -653,6 +653,14 @@ objectDefToArray explicitNulls sx s (Ap (FieldOptDef key _ f d) r) =
 objectDefToArray explicitNulls sx s (Ap (FieldDefDef key _ _ f d) r) = (key,sx d (f s)) : objectDefToArray explicitNulls sx s r
 objectDefToArray explicitNulls sx s (Ap (FieldRODef  key _ f d) r) = (key,sx d (f s)) : objectDefToArray explicitNulls sx s r
 
+-- | Find the only alternative of a union that applies to the serialized value.
+selectAlternative :: (alt -> Bool) -> [alt] -> alt
+selectAlternative applies alternatives =
+  case filter applies alternatives of
+    [alternative] -> alternative
+    [] -> error "unjson: no alternative of the union matches the value"
+    _ -> error "unjson: more than one alternative of the union matches the value"
+
 -- | Formatting options when serializing to JSON. Used in
 -- 'unjsonToJSON'', 'unjsonToByteStringLazy'' and
 -- 'unjsonToByteStringBuilder''.
@@ -695,11 +703,11 @@ unjsonToJSON' opt (TupleUnjsonDef f) a =
 unjsonToJSON' opt (DisjointUnjsonDef k l) a =
   Aeson.object $ AC.convertPair <$> ((k,Aeson.toJSON nm) : objectDefToArray (nulls opt) (unjsonToJSON' opt) a f)
   where
-    [(nm,_,f)] = filter (\(_,is,_) -> is a) l
+    (nm,_,f) = selectAlternative (\(_,is,_) -> is a) l
 unjsonToJSON' opt (UnionUnjsonDef l) a =
   Aeson.object $ AC.convertPair <$> (objectDefToArray (nulls opt) (unjsonToJSON' opt) a f)
   where
-    [(_,f)] = filter (\(is,_) -> is a) l
+    (_,f) = selectAlternative (\(is,_) -> is a) l
 unjsonToJSON' opt (MapUnjsonDef f _ g) a =
   Aeson.Object $ fmap (unjsonToJSON' opt f) (g a)
 
@@ -780,7 +788,7 @@ unjsonToByteStringBuilder'' level opt (DisjointUnjsonDef k l) a =
     serx :: (Text.Text, Builder.Builder) -> Builder.Builder
     serx (key,val) = Builder.lazyByteString (Aeson.encode (Aeson.toJSON key)) <> Builder.char8 ':'
                      <> (if pretty opt then Builder.char8 ' ' else mempty)  <> val
-    [(nm,_,f)] = filter (\(_,is,_) -> is a) l
+    (nm,_,f) = selectAlternative (\(_,is,_) -> is a) l
 unjsonToByteStringBuilder'' level opt (UnionUnjsonDef l) a =
   unjsonGroup level opt (Builder.char8 '{') (Builder.char8 '}') serx obj
   where
@@ -789,7 +797,7 @@ unjsonToByteStringBuilder'' level opt (UnionUnjsonDef l) a =
     serx :: (Text.Text, Builder.Builder) -> Builder.Builder
     serx (key,val) = Builder.lazyByteString (Aeson.encode (Aeson.toJSON key)) <> Builder.char8 ':'
                      <> (if pretty opt then Builder.char8 ' ' else mempty)  <> val
-    [(_,f)] = filter (\(is,_) -> is a) l
+    (_,f) = selectAlternative (\(is,_) -> is a) l
 unjsonToByteStringBuilder'' level opt (MapUnjsonDef f _ g) a =
   unjsonGroup level opt (Builder.char8 '{') (Builder.char8 '}') serx obj
   where
