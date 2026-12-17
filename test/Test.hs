@@ -4,6 +4,7 @@ module Main where
 
 import Data.Aeson ((.=))
 import Data.Data
+import Data.Either
 import Data.Functor.Invariant
 import Data.Int
 import Data.List
@@ -30,14 +31,14 @@ data Konfig =
             , konfigAlternates  :: Maybe (Text.Text,Credentials)
             , konfigInt32       :: Int32
             }
-  deriving (Eq,Ord,Show,Typeable)
+  deriving (Eq,Ord,Show)
 
 data Credentials =
      Credentials { credentialsUsername :: Text.Text
                  , credentialsPassword :: Text.Text
                  , credentialsDomain   :: Maybe Text.Text
                  }
-  deriving (Eq,Ord,Show,Typeable)
+  deriving (Eq,Ord,Show)
 
 
 unjsonKonfig :: UnjsonDef Konfig
@@ -347,15 +348,13 @@ unjsonEitherIntText = disjointUnionOf "mode"
                      [ ("number", unjsonIsConstrByName "Left",
                         pure Left
                           <*> field "numerical_value"
-                          fromLeft
+                          (fromLeft $ error "expected Left")
                           "Numerical value")
                      , ("text", unjsonIsConstrByName "Right",
                         pure Right
                           <*> field "text_value"
-                          fromRight
+                          (fromRight $ error "expected Right")
                           "Text value")]
-  where fromLeft ~(Left x) = x
-        fromRight ~(Right x) = x
 
 
 test_parse_either_field :: Test
@@ -438,7 +437,7 @@ test_enum_field = "test_enum_field" ~: do
 
 
 data AutoAB = AutoA | AutoB
-   deriving (Show, Eq, Ord, Enum, Bounded, Data, Typeable)
+   deriving (Show, Eq, Ord, Enum, Bounded, Data)
 
 unjsonAutoEnumAB :: UnjsonDef AutoAB
 unjsonAutoEnumAB = enumUnjsonDef
@@ -686,7 +685,7 @@ data PlainUnion
     { plainUnionKey3 :: Int
     , plainUnionKey4 :: Int
     }
-    deriving (Eq, Show, Typeable, Data)
+    deriving (Eq, Show, Data)
 
 unjsonPlainUnion :: UnjsonDef PlainUnion
 unjsonPlainUnion = unionOf

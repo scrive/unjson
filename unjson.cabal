@@ -68,6 +68,9 @@ Test-Suite test
                        pretty, primitive, containers, time,
                        hashable, invariant
   ghc-options:         -Wall
+  -- Union definitions use record fields that only some constructors have.
+  if impl(ghc >= 9.10)
+    ghc-options:       -Wno-incomplete-record-selectors
   default-language:    Haskell2010
   default-extensions:  BangPatterns,
                        DeriveDataTypeable,
