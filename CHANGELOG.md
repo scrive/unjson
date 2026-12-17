@@ -1,3 +1,8 @@
+# unjson-0.15.5 (2026-??-??)
+* Fix compilation with text >= 2.1.5.
+* Drop support for GHC < 9.2.
+* Drop support for aeson < 2.
+
 # unjson-0.15.4 (2022-02-26)
 * Add support for aeson >= 2.
 * Add support for GHC 9.0 and 9.2.
